@@ -1,0 +1,5 @@
+* text=auto
+*.pdf binary
+*.docx binary
+*.faiss binary
+*.pkl binary
