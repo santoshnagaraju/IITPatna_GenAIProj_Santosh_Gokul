@@ -1,34 +1,34 @@
-"""Run a scripted multi-turn demo from the command line and save the transcript to sample_output/.
+"""Scripted multi-turn demo. Prints the conversations and saves them to sample_output/demo_transcript.md.
 
-Usage:  python scripts/run_demo.py [--reindex] [--provider ollama|gemini|openai|extractive]
+Usage:  python scripts/run_demo.py [--reindex] [--provider ollama|openai|gemini]
 """
 from __future__ import annotations
 
 import argparse
 import logging
 import sys
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.stdout.reconfigure(encoding="utf-8")
 
-from src.memory import ConversationMemory  # noqa: E402
-from src.pipeline import RagPipeline  # noqa: E402
+from src.pipeline import RagAssistant  # noqa: E402
 
 CONVERSATIONS = {
-    "Conversation 1 - follow-up using memory": [
+    "Conversation 1 - follow-up questions using memory": [
         "What is the leave policy?",
         "What about carry-forward?",
         "And sick leave?",
     ],
-    "Conversation 2 - different documents": [
+    "Conversation 2 - questions answered from different documents": [
         "How do I reset my VPN password?",
         "What is the hotel limit for metro cities?",
         "How many days do I have to submit an expense claim?",
         "What is the notice period after confirmation?",
     ],
-    "Conversation 3 - hallucination handling (not in documents)": [
+    "Conversation 3 - hallucination handling (not in the documents)": [
         "Who won the cricket world cup?",
         "What is the company's policy on pet insurance?",
     ],
@@ -42,18 +42,23 @@ def main() -> None:
     args = ap.parse_args()
     logging.basicConfig(level=logging.WARNING)
 
-    pipe = RagPipeline(force_reindex=args.reindex, provider=args.provider)
-    lines = [f"# Sample output\n\nLLM: {pipe.llm.name} | files: {pipe.num_files} | chunks: {pipe.num_chunks}\n"]
+    bot = RagAssistant(force_reindex=args.reindex, provider=args.provider)
+    lines = [f"# Sample output - demo transcript\n\nLLM: {bot.llm_name} | documents: {bot.num_files} | "
+             f"chunks: {bot.num_chunks}\n"]
     for title, questions in CONVERSATIONS.items():
-        memory = ConversationMemory()
+        thread = str(uuid.uuid4())  # one memory thread per conversation
         lines.append(f"\n## {title}\n")
         for q in questions:
-            a = pipe.ask(q, memory)
-            block = [f"**User:** {q}", f"*(retrieval query: {a.standalone_question})*", f"**AI:** {a.answer}"]
-            if a.found:
-                block.append("Sources:\n" + "\n".join(f"- {f}" for f in a.source_files))
-            else:
-                block.append("Sources: none (information not found)")
+            a = bot.ask(q, thread)
+            block = [f"**User:** {q}",
+                     f"*retrieval query: {a.standalone_question} | candidates: {a.candidates} → "
+                     f"reranked: {len(a.passages)} | groundedness: {a.groundedness:.0%} | "
+                     f"time: {a.total_seconds}s*",
+                     f"**AI:** {a.answer}"]
+            block.append("Sources:\n" + "\n".join(f"- {f}" for f in a.sources) if a.found
+                         else "Sources: none (information not found)")
+            if a.warnings:
+                block.append("Warnings: " + "; ".join(a.warnings))
             lines.append("\n\n".join(block) + "\n")
     text = "\n".join(lines)
     print(text)

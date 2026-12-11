@@ -1,51 +1,63 @@
-"""Streamlit UI for the Enterprise Knowledge Assistant.  Run:  streamlit run app.py"""
+"""Streamlit UI for the Enterprise Knowledge Assistant.   Run:  streamlit run app.py"""
 from __future__ import annotations
 
 import logging
+import uuid
 
 import streamlit as st
 
-from src.memory import ConversationMemory
-from src.pipeline import RagAnswer, RagPipeline
+from src.llm import LLMUnavailableError
+from src.pipeline import RagAnswer, RagAssistant
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-
 st.set_page_config(page_title="Nimbus Knowledge Assistant", page_icon="📚", layout="wide")
 
-
-@st.cache_resource(show_spinner="Loading documents, building index and models (first run takes a minute)...")
-def get_pipeline(force: bool = False) -> RagPipeline:
-    return RagPipeline(force_reindex=force)
-
-
-def render_sources(ans: dict) -> None:
-    if not ans["found"]:
-        return
-    st.markdown("**Sources:** " + ", ".join(f"`{f}`" for f in ans["files"]))
-    with st.expander("Retrieved passages (after hybrid search + reranking)"):
-        st.caption(f"Standalone query used for retrieval: _{ans['standalone']}_")
-        for s in ans["sources"]:
-            loc = f" (page {s['page']})" if s["page"] else ""
-            st.markdown(f"**{s['file']}**{loc} · rerank score `{s['score']:.2f}` · found by `{s['origin']}`")
-            st.info(s["snippet"])
+EXAMPLES = [
+    "What is the leave policy?", "What about carry-forward?", "How do I reset my VPN password?",
+    "What is the hotel limit for metro cities?", "What is the notice period after confirmation?",
+    "Who won the cricket world cup?",
+]
 
 
-def to_dict(a: RagAnswer) -> dict:
-    return {
-        "found": a.found, "standalone": a.standalone_question, "files": a.source_files,
-        "sources": [s.__dict__ for s in a.sources],
-    }
+@st.cache_resource(show_spinner="Loading documents, index and models (the first start takes a minute)...")
+def get_assistant(force_reindex: bool = False) -> RagAssistant:
+    return RagAssistant(force_reindex=force_reindex)
 
 
-# ---- session state -------------------------------------------------------------------------
-if "memory" not in st.session_state:
-    st.session_state.memory = ConversationMemory()
-if "messages" not in st.session_state:
-    st.session_state.messages = []  # [{role, content, meta?}]
+def new_conversation() -> None:
+    st.session_state.thread_id = str(uuid.uuid4())  # new LangGraph memory thread
+    st.session_state.messages = []                   # what the UI displays
 
-# ---- load pipeline (with graceful error) ---------------------------------------------------
+
+def render_details(a: dict) -> None:
+    if a["found"]:
+        st.markdown("**Sources:** " + ", ".join(f"`{f}`" for f in a["sources"]))
+    for w in a["warnings"]:
+        st.caption(f"⚠️ {w}")
+    with st.expander("How this answer was produced"):
+        st.markdown(
+            f"- Retrieval query (after rewriting): _{a['standalone_question']}_\n"
+            f"- Hybrid search candidates: **{a['candidates']}** → after reranking: **{len(a['passages'])}**\n"
+            f"- Groundedness (answer sentences matched to a source): **{a['groundedness']:.0%}**\n"
+            f"- Total time: **{sum(a['latency'].values()):.2f} s**"
+        )
+        st.dataframe({"stage": list(a["latency"]), "seconds": list(a["latency"].values())},
+                     hide_index=True, use_container_width=True)
+        for p in a["passages"]:
+            page = f", page {p['page']}" if p["page"] else ""
+            mark = "✅ cited" if p["cited"] else "not cited"
+            st.markdown(f"**{p['file']}**{page} · rerank score `{p['rerank_score']}` · {mark}")
+            st.info(p["text"])
+
+
+if "thread_id" not in st.session_state:
+    new_conversation()
+
 try:
-    pipeline = get_pipeline()
+    assistant = get_assistant()
+except LLMUnavailableError as exc:
+    st.error(str(exc))
+    st.stop()
 except Exception as exc:
     st.error(f"Could not initialise the knowledge base: {exc}")
     st.stop()
@@ -54,42 +66,39 @@ except Exception as exc:
 with st.sidebar:
     st.header("📚 Knowledge Assistant")
     st.caption("Nimbus Technologies (fictional) employee help desk")
-    st.metric("Documents indexed", pipeline.num_files)
-    st.metric("Chunks", pipeline.num_chunks)
-    st.write(f"**LLM:** {pipeline.llm.name}")
-    st.write("**Retrieval:** FAISS + BM25 → RRF → cross-encoder rerank")
+    c1, c2 = st.columns(2)
+    c1.metric("Documents", assistant.num_files)
+    c2.metric("Chunks", assistant.num_chunks)
+    st.write(f"**LLM:** {assistant.llm_name}")
+    st.write("**Pipeline:** query rewriting → FAISS + BM25 (Ensemble) → cross-encoder rerank → "
+             "grounded answer → citation check (LangGraph)")
     if st.button("🗑️ Clear conversation", use_container_width=True):
-        st.session_state.memory.clear()
-        st.session_state.messages = []
+        new_conversation()
         st.rerun()
     if st.button("🔄 Re-index documents", use_container_width=True):
-        get_pipeline.clear()
+        get_assistant.clear()
         try:
-            get_pipeline(True)
-            st.success("Re-indexed.")
-            st.rerun()
+            get_assistant(True)
+            new_conversation()
+            st.success("Documents re-indexed.")
         except Exception as exc:
             st.error(f"Re-indexing failed: {exc}")
     st.divider()
     st.markdown("**Try asking**")
-    examples = [
-        "What is the leave policy?", "What about carry-forward?", "How do I reset my VPN password?",
-        "What is the hotel limit for metro cities?", "What is the notice period?", "Who won the cricket world cup?",
-    ]
-    clicked = None
-    for e in examples:
-        if st.button(e, key=f"ex_{e}", use_container_width=True):
-            clicked = e
+    clicked = next((e for e in EXAMPLES if st.button(e, key=f"ex_{e}", use_container_width=True)), None)
 
 # ---- chat ----------------------------------------------------------------------------------
 st.title("Employee Knowledge Assistant")
-st.caption("Answers are grounded in the company documents. If something isn't covered, I'll say so.")
+st.caption("Answers come only from the company documents. If something is not covered, I will say so.")
 
 for m in st.session_state.messages:
     with st.chat_message(m["role"]):
-        st.markdown(m["content"])
-        if m.get("meta"):
-            render_sources(m["meta"])
+        if m.get("details") and not m["details"]["found"]:
+            st.warning(m["content"])
+        else:
+            st.markdown(m["content"])
+        if m.get("details"):
+            render_details(m["details"])
 
 prompt = st.chat_input("Ask about leave, HR, IT, travel, benefits, conduct...") or clicked
 if prompt:
@@ -98,15 +107,12 @@ if prompt:
         st.markdown(prompt)
     with st.chat_message("assistant"):
         try:
-            with st.spinner("Searching documents..."):
-                result = pipeline.ask(prompt, st.session_state.memory)
-            meta = to_dict(result)
-            if result.found:
-                st.markdown(result.answer)
-            else:
-                st.warning(result.answer)
-            render_sources(meta)
-            st.session_state.messages.append({"role": "assistant", "content": result.answer, "meta": meta})
+            with st.spinner("Searching the documents..."):
+                result: RagAnswer = assistant.ask(prompt, st.session_state.thread_id)
+            details = result.model_dump()
+            (st.markdown if result.found else st.warning)(result.answer)
+            render_details(details)
+            st.session_state.messages.append({"role": "assistant", "content": result.answer, "details": details})
         except Exception as exc:
             logging.exception("Failed to answer")
             msg = f"Sorry, something went wrong while answering: {exc}"

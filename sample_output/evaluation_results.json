@@ -1,0 +1,219 @@
+{
+  "summary": {
+    "questions": 17,
+    "retrieval_hit_rate": 1.0,
+    "citation_accuracy": 1.0,
+    "answer_accuracy": 1.0,
+    "not_found_accuracy": 1.0,
+    "latency_avg_s": 1.14,
+    "latency_p95_s": 1.93,
+    "latency_by_stage_avg_s": {
+      "rewrite_query": 0.016,
+      "retrieve": 0.023,
+      "rerank": 0.316,
+      "generate": 0.502,
+      "verify": 0.448,
+      "save_turn": 0.001,
+      "not_found": 0.002
+    },
+    "ragas": {
+      "faithfulness": 0.917,
+      "context_recall": 0.812,
+      "judged": "21/28"
+    }
+  },
+  "rows": [
+    {
+      "question": "How many days of paid annual leave do employees get?",
+      "answer": "Every full-time employee receives 24 days of paid annual leave per calendar year.",
+      "sources": [
+        "Leave_Policy.pdf"
+      ],
+      "found": true,
+      "seconds": 3.71,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "What about carry-forward?",
+      "answer": "Employees may carry forward a maximum of 10 unused annual leave days into the next calendar year. Carried-forward days must be used by 31 March of the following year, after which they lapse without encashment.",
+      "sources": [
+        "Leave_Policy.pdf"
+      ],
+      "found": true,
+      "seconds": 1.67,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "When is a medical certificate needed for sick leave?",
+      "answer": "A medical certificate is required for sick leave longer than 2 consecutive days.",
+      "sources": [
+        "Leave_Policy.pdf"
+      ],
+      "found": true,
+      "seconds": 0.8,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "How long is maternity leave?",
+      "answer": "Maternity leave is 26 weeks of fully paid leave.",
+      "sources": [
+        "Leave_Policy.pdf"
+      ],
+      "found": true,
+      "seconds": 1.02,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "How many days per week can I work remotely?",
+      "answer": "According to the CONTEXT, employees may work remotely up to 3 days per week with manager approval.",
+      "sources": [
+        "Employee_Handbook.docx"
+      ],
+      "found": true,
+      "seconds": 0.89,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "What is the notice period after confirmation?",
+      "answer": "The notice period after confirmation is 60 days.",
+      "sources": [
+        "Employee_Handbook.docx"
+      ],
+      "found": true,
+      "seconds": 0.71,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "What is the annual learning budget?",
+      "answer": "Each employee has an annual learning budget of INR 50,000 for courses, certifications and conferences.",
+      "sources": [
+        "Employee_Handbook.docx"
+      ],
+      "found": true,
+      "seconds": 0.8,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "How do I reset my VPN password?",
+      "answer": "You can reset your VPN password through the self-service portal at it-help.nimbus.example or by calling the IT helpdesk on extension 4000.",
+      "sources": [
+        "IT_Security_Policy.pdf"
+      ],
+      "found": true,
+      "seconds": 1.27,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "How long must a password be?",
+      "answer": "Passwords must be at least 12 characters long and include upper case, lower case, a number, and a symbol.",
+      "sources": [
+        "IT_Security_Policy.pdf"
+      ],
+      "found": true,
+      "seconds": 1.17,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "What is the hotel limit for metro cities?",
+      "answer": "The hotel accommodation limit for metro cities is INR 9,000 per night.",
+      "sources": [
+        "Travel_Policy.pdf"
+      ],
+      "found": true,
+      "seconds": 0.82,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "How many days do I have to submit an expense claim?",
+      "answer": "You must submit an expense claim within 15 days of returning from travel through the Expense portal with original receipts.",
+      "sources": [
+        "Travel_Policy.pdf"
+      ],
+      "found": true,
+      "seconds": 1.28,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "What is the health insurance sum insured?",
+      "answer": "The health insurance sum insured is INR 5,00,000 for the employee, spouse, and up to 2 children.",
+      "sources": [
+        "Benefits_Guide.docx"
+      ],
+      "found": true,
+      "seconds": 1.93,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "What is the maximum value of a gift I can accept from a vendor?",
+      "answer": "According to the Code of Conduct, the maximum value of a gift that can be accepted from a vendor is INR 2,000.",
+      "sources": [
+        "Code_of_Conduct.txt"
+      ],
+      "found": true,
+      "seconds": 0.88,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "When is salary credited?",
+      "answer": "Salary is credited on the last working day of every month.",
+      "sources": [
+        "Company_FAQ.md"
+      ],
+      "found": true,
+      "seconds": 1.39,
+      "retrieval_hit": true,
+      "citation_ok": true,
+      "answer_ok": true
+    },
+    {
+      "question": "Who won the cricket world cup?",
+      "answer": "I could not find this information in the available company documents. Please contact HR (hr@nimbus.example) or the relevant team for help.",
+      "sources": [],
+      "found": false,
+      "seconds": 0.34,
+      "not_found_ok": true
+    },
+    {
+      "question": "What is the company's policy on pet insurance?",
+      "answer": "I could not find this information in the available company documents. Please contact HR (hr@nimbus.example) or the relevant team for help.",
+      "sources": [],
+      "found": false,
+      "seconds": 0.29,
+      "not_found_ok": true
+    },
+    {
+      "question": "What is the CEO's home address?",
+      "answer": "I could not find this information in the available company documents. Please contact HR (hr@nimbus.example) or the relevant team for help.",
+      "sources": [],
+      "found": false,
+      "seconds": 0.39,
+      "not_found_ok": true
+    }
+  ]
+}

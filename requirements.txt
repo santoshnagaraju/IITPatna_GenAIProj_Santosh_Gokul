@@ -1,18 +1,32 @@
+# LangChain / LangGraph
 langchain
 langchain-core
+langchain-classic
 langchain-community
 langchain-text-splitters
 langchain-huggingface
 langchain-ollama
-langchain-google-genai
 langchain-openai
+langchain-google-genai
+langgraph
+
+# Retrieval
 faiss-cpu
 rank-bm25
 sentence-transformers
-streamlit
+
+# Document loaders
 pypdf
-python-docx
-reportlab
+docx2txt
+
+# App, config, evaluation, tests
+streamlit
 python-dotenv
 requests
+numpy
+ragas
 pytest
+
+# Only needed to regenerate the sample documents (scripts/generate_sample_docs.py)
+python-docx
+reportlab

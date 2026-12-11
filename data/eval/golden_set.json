@@ -1,0 +1,19 @@
+[
+  {"question": "How many days of paid annual leave do employees get?", "source": "Leave_Policy.pdf", "keywords": ["24"], "reference": "Full-time employees receive 24 days of paid annual leave per calendar year."},
+  {"question": "What about carry-forward?", "history": ["What is the leave policy?"], "source": "Leave_Policy.pdf", "keywords": ["10"], "reference": "A maximum of 10 unused annual leave days can be carried forward and must be used by 31 March of the following year."},
+  {"question": "When is a medical certificate needed for sick leave?", "source": "Leave_Policy.pdf", "keywords": ["2"], "reference": "A medical certificate is required for sick leave longer than 2 consecutive days."},
+  {"question": "How long is maternity leave?", "source": "Leave_Policy.pdf", "keywords": ["26"], "reference": "Maternity leave is 26 weeks of fully paid leave."},
+  {"question": "How many days per week can I work remotely?", "source": "Employee_Handbook.docx", "keywords": ["3"], "reference": "Employees may work remotely up to 3 days per week with manager approval."},
+  {"question": "What is the notice period after confirmation?", "source": "Employee_Handbook.docx", "keywords": ["60"], "reference": "After confirmation the notice period is 60 days; managers and above have 90 days."},
+  {"question": "What is the annual learning budget?", "source": "Employee_Handbook.docx", "keywords": ["50000"], "reference": "Each employee has an annual learning budget of INR 50,000."},
+  {"question": "How do I reset my VPN password?", "source": "IT_Security_Policy.pdf", "keywords": ["self-service"], "reference": "VPN passwords can be reset through the self-service portal at it-help.nimbus.example or by calling the IT helpdesk on extension 4000."},
+  {"question": "How long must a password be?", "source": "IT_Security_Policy.pdf", "keywords": ["12"], "reference": "Passwords must be at least 12 characters long."},
+  {"question": "What is the hotel limit for metro cities?", "source": "Travel_Policy.pdf", "keywords": ["9000"], "reference": "The hotel limit for metro cities is INR 9,000 per night."},
+  {"question": "How many days do I have to submit an expense claim?", "source": "Travel_Policy.pdf", "keywords": ["15"], "reference": "Expense claims must be submitted within 15 days of returning from travel."},
+  {"question": "What is the health insurance sum insured?", "source": "Benefits_Guide.docx", "keywords": ["500000"], "reference": "The group health insurance sum insured is INR 5,00,000."},
+  {"question": "What is the maximum value of a gift I can accept from a vendor?", "source": "Code_of_Conduct.txt", "keywords": ["2000"], "reference": "Employees must not accept gifts worth more than INR 2,000."},
+  {"question": "When is salary credited?", "source": "Company_FAQ.md", "keywords": ["last working day"], "reference": "Salary is credited on the last working day of every month."},
+  {"question": "Who won the cricket world cup?", "source": null, "keywords": [], "reference": "Not in the documents."},
+  {"question": "What is the company's policy on pet insurance?", "source": null, "keywords": [], "reference": "Not in the documents."},
+  {"question": "What is the CEO's home address?", "source": null, "keywords": [], "reference": "Not in the documents."}
+]

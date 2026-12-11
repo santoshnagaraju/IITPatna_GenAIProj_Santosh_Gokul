@@ -4,3 +4,5 @@ __pycache__/
 .env
 data/index/
 .pytest_cache/
+*.log
+done.flag

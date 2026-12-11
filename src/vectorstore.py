@@ -30,7 +30,7 @@ def get_embeddings():
 def _fingerprint(folder: Path) -> str:
     """Hash of file names, sizes and mtimes plus chunking params; changes => re-index."""
     h = hashlib.sha256()
-    h.update(f"{settings.chunk_size}|{settings.chunk_overlap}|{settings.embedding_model}".encode())
+    h.update(f"v2|{settings.chunk_size}|{settings.chunk_overlap}|{settings.embedding_model}".encode())
     for p in sorted(folder.rglob("*")):
         if p.is_file() and p.suffix.lower() in settings.supported_extensions:
             st = p.stat()

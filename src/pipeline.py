@@ -1,122 +1,90 @@
-"""RAG orchestration: condense -> hybrid retrieve -> rerank -> guard -> LLM(+memory) -> answer + sources."""
+"""Public entry point: builds the index, retrievers, LLM and LangGraph workflow, and answers questions.
+
+Also measures latency per pipeline stage (monitoring) by streaming the graph's node updates.
+"""
 from __future__ import annotations
 
 import logging
-import re
-from dataclasses import dataclass, field
+import time
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from pydantic import BaseModel, Field
 
-from src.config import settings
+from src.graph import build_graph
 from src.llm import get_llm
-from src.memory import ConversationMemory
-from src.prompts import ANSWER_PROMPT, CONDENSE_PROMPT, NOT_FOUND_MESSAGE, NOT_FOUND_TOKEN, SYSTEM_PROMPT
-from src.retrieval import HybridRetriever, ScoredDoc, rerank, tokenize
+from src.retrieval import build_hybrid_retriever, build_reranker
 from src.vectorstore import load_or_build_index
 
 log = logging.getLogger(__name__)
 
 
-@dataclass
-class Source:
+class Passage(BaseModel):
     file: str
-    page: int | None
-    score: float
-    origin: str
-    snippet: str
+    page: int | None = None
+    rerank_score: float
+    cited: bool
+    text: str
 
 
-@dataclass
-class RagAnswer:
+class RagAnswer(BaseModel):
+    """Structured response returned to the UI, the demo script and the evaluator."""
+
+    question: str
+    standalone_question: str
     answer: str
     found: bool
-    standalone_question: str
-    sources: list[Source] = field(default_factory=list)
-    candidates_considered: int = 0
+    sources: list[str] = Field(default_factory=list, description="Cited files, best first")
+    passages: list[Passage] = Field(default_factory=list, description="Reranked chunks given to the LLM")
+    candidates: int = 0
+    groundedness: float = 0.0
+    warnings: list[str] = Field(default_factory=list)
+    latency: dict[str, float] = Field(default_factory=dict, description="Seconds per graph node")
 
     @property
-    def source_files(self) -> list[str]:
-        return list(dict.fromkeys(s.file for s in self.sources))
+    def total_seconds(self) -> float:
+        return round(sum(self.latency.values()), 2)
 
 
-class RagPipeline:
+class RagAssistant:
     def __init__(self, force_reindex: bool = False, provider: str | None = None):
         store, chunks = load_or_build_index(force=force_reindex)
-        self.retriever = HybridRetriever(store, chunks)
-        self.llm = get_llm(provider)
+        self.llm, self.llm_name = get_llm(provider)
+        self.graph = build_graph(self.llm, build_hybrid_retriever(store, chunks), build_reranker())
         self.num_chunks = len(chunks)
         self.num_files = len({c.metadata["source"] for c in chunks})
-        log.info("Pipeline ready: %d files, %d chunks, LLM=%s", self.num_files, self.num_chunks, self.llm.name)
+        log.info("Assistant ready: %d files, %d chunks, LLM=%s", self.num_files, self.num_chunks, self.llm_name)
 
-    # -- steps -------------------------------------------------------------------------------
-    def condense_question(self, question: str, memory: ConversationMemory) -> str:
-        """Use chat memory to turn a follow-up ("what about carry-forward?") into a standalone query."""
-        if len(memory) == 0:
-            return question
-        if not getattr(self.llm, "generative", False):
-            prev = memory.last_user_question() or ""
-            return f"{prev} {question}".strip()  # crude offline heuristic
-
-        def stems(text: str) -> set[str]:
-            return {t[:4] for t in tokenize(text)}  # 4-letter stems: "carry" ~ "carrying"
-
-        own = stems(question)
-        previous = set().union(*(stems(str(m.content)) for m in memory.messages if m.type == "human"))
-        new = own - previous  # words that introduce a new subject, e.g. "sick"
-        need = new or own
-        # Question with its own keywords searches well as-is; bare follow-ups need the previous question.
-        fallback = question if own else f"{memory.last_user_question() or ''} {question}".strip()
-        try:
-            out = self.llm.invoke(CONDENSE_PROMPT.format(history=memory.as_text(), question=question))
-            rewritten = str(out.content).strip().strip('"').splitlines()[0].strip()
-        except Exception as exc:
-            log.warning("Question condensing failed (%s); using fallback", exc)
-            return fallback
-        # Guard against small models drifting: the rewrite must keep the user's own keywords.
-        if not rewritten or (need and len(need & stems(rewritten)) * 2 < len(need)):
-            log.info("Rejected rewrite %r for %r; using fallback", rewritten, question)
-            return fallback
-        return rewritten
-
-    def retrieve(self, query: str) -> tuple[list[ScoredDoc], int]:
-        candidates = self.retriever.search(query)
-        top = rerank(query, candidates)
-        # Hallucination guard: if even the best chunk is weak, treat the answer as not found.
-        if not top or top[0].score < settings.min_rerank_score:
-            relevant = []
-        else:
-            relevant = [c for c in top if c.score >= settings.support_min_score]
-        log.info("query=%r candidates=%d kept=%d top_score=%.2f", query, len(candidates), len(relevant), top[0].score if top else float("nan"))
-        return relevant, len(candidates)
-
-    def _generate(self, standalone: str, original: str, contexts: list[ScoredDoc], memory: ConversationMemory) -> str:
-        context = "\n\n".join(f"[{c.doc.metadata['source']}]\n{c.doc.page_content}" for c in contexts)
-        messages = [SystemMessage(content=SYSTEM_PROMPT), *memory.messages,
-                    HumanMessage(content=ANSWER_PROMPT.format(context=context, question=standalone))]
-        return str(self.llm.invoke(messages).content).strip()
-
-    # -- public API --------------------------------------------------------------------------
-    def ask(self, question: str, memory: ConversationMemory) -> RagAnswer:
+    def ask(self, question: str, thread_id: str) -> RagAnswer:
         question = question.strip()
         if not question:
             raise ValueError("Question must not be empty.")
+        config = {"configurable": {"thread_id": thread_id}}
 
-        standalone = self.condense_question(question, memory)
-        contexts, n_candidates = self.retrieve(standalone)
+        latency: dict[str, float] = {}
+        last = time.perf_counter()
+        for update in self.graph.stream({"question": question}, config, stream_mode="updates"):
+            now = time.perf_counter()
+            for node in update:
+                latency[node] = round(now - last, 3)
+            last = now
 
-        if not contexts:  # nothing relevant -> do not even call the LLM
-            answer = RagAnswer(NOT_FOUND_MESSAGE, False, standalone, [], n_candidates)
-        else:
-            text = self._generate(standalone, question, contexts, memory)
-            if NOT_FOUND_TOKEN in text.upper().replace(" ", "_") and len(text) < 80:
-                answer = RagAnswer(NOT_FOUND_MESSAGE, False, standalone, [], n_candidates)
-            else:
-                text = re.sub(rf"\s*{NOT_FOUND_TOKEN}\s*", " ", text).strip()
-                sources = [
-                    Source(c.doc.metadata["source"], c.doc.metadata.get("page"), c.score, c.origin, c.doc.page_content)
-                    for c in contexts
-                ]
-                answer = RagAnswer(text, True, standalone, sources, n_candidates)
+        s = self.graph.get_state(config).values
+        cited = s.get("cited_chunk_ids", [])
+        passages = [
+            Passage(file=d.metadata["source"], page=d.metadata.get("page"),
+                    rerank_score=round(d.metadata["rerank_score"], 2),
+                    cited=d.metadata["chunk_id"] in cited, text=d.page_content)
+            for d in s.get("documents", [])
+        ]
+        by_id = {d.metadata["chunk_id"]: d.metadata["source"] for d in s.get("documents", [])}
+        sources = list(dict.fromkeys(by_id[c] for c in cited if c in by_id))
+        result = RagAnswer(
+            question=question, standalone_question=s.get("standalone_question", question),
+            answer=s["answer"], found=s["found"], sources=sources if s["found"] else [],
+            passages=passages, candidates=len(s.get("candidates", [])),
+            groundedness=s.get("groundedness", 0.0), warnings=s.get("warnings", []), latency=latency,
+        )
+        log.info("q=%r found=%s sources=%s total=%.2fs", question, result.found, result.sources, result.total_seconds)
+        return result
 
-        memory.add_turn(question, answer.answer)
-        return answer
+    def history(self, thread_id: str):
+        return self.graph.get_state({"configurable": {"thread_id": thread_id}}).values.get("messages", [])

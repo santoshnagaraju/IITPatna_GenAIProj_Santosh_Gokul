@@ -1,4 +1,4 @@
-"""Headless UI test using Streamlit's AppTest: chat, follow-up, not-found, sources, clear. Run: pytest -q"""
+"""Headless UI test with Streamlit's AppTest: chat, follow-up, not-found, sources, clear.   Run: pytest -q"""
 from streamlit.testing.v1 import AppTest
 
 
@@ -13,9 +13,10 @@ def test_chat_flow():
     assert not at.exception, at.exception
 
     md = " ".join(m.value for m in at.markdown)
-    assert "Leave_Policy.pdf" in md                       # source citation shown
-    assert any("could not find" in w.value for w in at.warning)  # not-found message
-    assert len(at.session_state.messages) == 6            # conversation history kept
+    assert "Leave_Policy.pdf" in md                                  # source citation shown
+    assert any("could not find" in w.value for w in at.warning)      # not-found message
+    assert len(at.session_state.messages) == 6                       # conversation history kept
 
+    old_thread = at.session_state.thread_id
     next(b for b in at.button if "Clear" in b.label).click().run()
-    assert at.session_state.messages == [] and len(at.session_state.memory) == 0
+    assert at.session_state.messages == [] and at.session_state.thread_id != old_thread
