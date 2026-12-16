@@ -3,3 +3,5 @@
 *.docx binary
 *.faiss binary
 *.pkl binary
+*.pptx binary
+*.png binary
